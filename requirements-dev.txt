@@ -1,0 +1,6 @@
+# Additionally for the test and for formatting. The first two are compiled on
+# installation and need the headers of D-Bus, GLib, GObject Introspection and cairo.
+-r requirements.txt
+dbus-python>=1.5
+PyGObject>=3.58
+black

@@ -1,0 +1,13 @@
+Package: account-center
+Version: @VERSION@
+Architecture: all
+Maintainer: lindesbs <62198+lindesbs@users.noreply.github.com>
+Section: kde
+Priority: optional
+Homepage: https://github.com/lindesbs/PIMMan
+Depends: akonadi-server, kdepim-runtime, kwallet6, libkf6config-bin, libnss3, python3, python3-cryptography, python3-pyqt6, qt6-svg-plugins
+Recommends: libsecret-tools
+Suggests: kmail, korganizer, kaddressbook
+Description: Set up online accounts for the KDE programs
+ One window to set up Nextcloud, Google, Microsoft and email accounts and to choose
+ which calendars and address books KOrganizer, KAddressBook and KMail use.

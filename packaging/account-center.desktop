@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Account Center
+Comment=Set up online accounts for the KDE programs
+Exec=account-center
+Icon=account-center
+Categories=Qt;KDE;Office;Email;
+Keywords=Nextcloud;IMAP;CalDAV;CardDAV;KMail;KOrganizer;

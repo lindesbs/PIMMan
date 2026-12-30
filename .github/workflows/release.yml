@@ -1,0 +1,107 @@
+# Builds and tries all packages on every push. If PKGBUILD names a version that has no
+# release yet, it is published with them.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: arch
+            image: archlinux:latest
+            prepare: pacman -Syu --noconfirm base-devel git
+            build: useradd builder && chown -R builder . && runuser -u builder -- make arch
+            install: pacman -U --noconfirm dist/*.pkg.tar.zst
+          - target: deb
+            image: debian:stable
+            prepare: apt-get update && apt-get install -y make dbus-daemon
+            build: make deb
+            install: apt-get install -y ./dist/*.deb
+          - target: rpm
+            image: fedora:latest
+            prepare: dnf install -y make rpm-build dbus-daemon
+            build: make rpm
+            install: dnf install -y ./dist/*.rpm
+          - target: rhel
+            image: almalinux:10
+            prepare: >-
+              dnf install -y epel-release dnf-plugins-core &&
+              dnf config-manager --set-enabled crb &&
+              dnf install -y make rpm-build dbus-daemon
+            build: make rpm
+            install: dnf install -y ./dist/*.rpm
+    steps:
+      - run: ${{ matrix.prepare }}
+      - uses: actions/checkout@v7
+      - run: ${{ matrix.build }}
+      - run: ${{ matrix.install }}
+      - name: The installed program starts and can draw its icons
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python3 -c "from PyQt6.QtGui import QImageReader as R; assert b'svg' in R.supportedImageFormats()"
+          code=0
+          timeout 10 dbus-run-session -- account-center || code=$?
+          test $code = 124  # it was still running when the time was up
+      - uses: actions/upload-artifact@v7
+        if: matrix.target != 'rhel'  # the same package as from Fedora, only tried here
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv
+      - run: make appimage
+      - name: The AppImage starts
+        env:
+          QT_QPA_PLATFORM: offscreen
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          code=0
+          timeout 20 dbus-run-session -- dist/*.AppImage || code=$?
+          test $code = 124  # it was still running when the time was up
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [package, appimage]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the version if it is new
+        run: |
+          version=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already published. Raise pkgver in PKGBUILD for a new release."
+          else
+            gh release create "v$version" dist/* --target "$GITHUB_SHA" \
+              --title "Account Center $version" --generate-notes
+          fi

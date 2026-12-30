@@ -1,0 +1,10 @@
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+# The bundled OpenSSL does not know where this system keeps its certificates.
+if [ -z "$SSL_CERT_FILE" ]; then
+  for file in /etc/ssl/certs/ca-certificates.crt \
+    /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem; do
+    [ -r "$file" ] && export SSL_CERT_FILE="$file" && break
+  done
+fi
+exec "$here/python/bin/python3" "$here/usr/share/account-center/main_window.py" "$@"
